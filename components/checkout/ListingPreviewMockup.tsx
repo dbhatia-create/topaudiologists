@@ -1,10 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
-import { Star, MapPin } from "lucide-react";
+import { Star, MapPin, Building2 } from "lucide-react";
 import type { UploadedFileMeta } from "@/lib/store/checkoutStore";
-import type { SelectedMarket } from "@/lib/checkoutMarkets";
-import { previewBusinesses } from "@/content/previewBusinesses";
+import type { SelectedMarket } from "@/lib/markets";
 
 export default function ListingPreviewMockup({
   businessName,
@@ -21,11 +19,6 @@ export default function ListingPreviewMockup({
   logo?: UploadedFileMeta;
   hasFeatured?: boolean;
 }) {
-  const placeholderImage = useMemo(
-    () => previewBusinesses[Math.floor(Math.random() * previewBusinesses.length)].imageUrl,
-    [],
-  );
-
   return (
     <div className="rounded-2xl border border-border bg-card p-6">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted mb-3">
@@ -37,14 +30,13 @@ export default function ListingPreviewMockup({
             // eslint-disable-next-line @next/next/no-img-element -- blob: object URL, next/image can't optimize it
             <img src={logo.previewUrl} alt="Logo" className="h-full w-full object-cover" />
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- remote stock photo, placeholder only
-            <img src={placeholderImage} alt="" aria-hidden className="h-full w-full object-cover" />
+            <Building2 size={22} className="text-primary" />
           )}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 mb-1">
             <h3 className="font-bold text-primary truncate">
-              {businessName || "Your Practice Name"}
+              {businessName || "Your Business Name"}
             </h3>
             <div className="flex text-accent shrink-0">
               {Array.from({ length: 5 }).map((_, i) => (
@@ -59,7 +51,7 @@ export default function ListingPreviewMockup({
           )}
           {people && <p className="text-xs text-muted mb-2 truncate">{people}</p>}
           <p className="text-sm text-dark line-clamp-2">
-            {bio || "Your practice description will appear here once you add a bio below."}
+            {bio || "Your business description will appear here once you add a bio below."}
           </p>
         </div>
       </div>

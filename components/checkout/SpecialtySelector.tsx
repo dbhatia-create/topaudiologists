@@ -12,12 +12,16 @@ export default function SpecialtySelector({ config }: { config: SiteConfig }) {
   const { specialty } = config;
   if (!specialty) return null;
 
+  // When specialties don't affect price (pricePerOption === 0) hide all pricing
+  // chrome — no "additional $0 each" note and no "+$0"/"Included" per option.
+  const isPaid = specialty.pricePerOption > 0;
+
   return (
     <div>
       <p className="text-sm font-semibold text-primary mb-2">
         {specialty.label}
         {specialty.required && <span className="text-accent-dark ml-1">*</span>}
-        {specialty.pricePerOption > 0 && (
+        {isPaid && (
           <span className="text-xs font-normal text-muted ml-1">
             (first one included — additional {formatCurrency(specialty.pricePerOption)} each)
           </span>
@@ -40,7 +44,7 @@ export default function SpecialtySelector({ config }: { config: SiteConfig }) {
               )}
             >
               {opt.label}
-              {specialty.pricePerOption > 0 && (
+              {isPaid && (
                 <span className={clsx("ml-1.5", isSelected ? "text-accent-dark" : "text-muted")}>
                   {isIncluded ? "Included" : `+${formatCurrency(specialty.pricePerOption)}`}
                 </span>
