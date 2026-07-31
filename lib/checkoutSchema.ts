@@ -1,10 +1,22 @@
 import { z } from "zod";
+import { topAudiologistsConfig, type SiteConfig } from "./config";
+import { isValidLuhn } from "./luhn";
 
 const stateSchema = z.string().min(2, "Select a state");
 const zipSchema = z.string().regex(/^\d{5}(-\d{4})?$/, "Enter a valid ZIP code");
-const phoneSchema = z
-  .string()
-  .refine((v) => v.replace(/\D/g, "").length === 10, "Enter a valid 10-digit phone number");
+const phoneSchema = z.string().min(10, "Enter a valid phone number");
+
+/** True if "MM/YY" is this month or later (i.e. not yet expired). */
+function isExpiryInFuture(value: string): boolean {
+  const match = value.match(/^(\d{2})\/(\d{2})$/);
+  if (!match) return false;
+  const month = Number(match[1]);
+  const year = 2000 + Number(match[2]);
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  return year > currentYear || (year === currentYear && month >= currentMonth);
+}
 
 // ---------------------------------------------------------------------------
 // Screen 1 — Select Market
@@ -28,7 +40,7 @@ export const marketSelectionSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["specialtyIds"],
-        message: "Select at least one specialty to continue",
+        message: "Select at least one industry to continue",
       });
     }
   });
@@ -36,8 +48,8 @@ export const marketSelectionSchema = z
 export type MarketSelectionData = z.infer<typeof marketSelectionSchema>;
 
 // ---------------------------------------------------------------------------
-// Screen 2 — Contact Information (topaudiologists ships a plaque —
-// shippingRequired: true in lib/config.ts)
+// Screen 2 — Contact Information (this site always ships a plaque, so
+// unlike the generic mockup there's no "without shipping" branch here)
 // ---------------------------------------------------------------------------
 
 export const contactSchema = z.object({
@@ -57,9 +69,8 @@ export const contactSchema = z.object({
 export type ContactData = z.infer<typeof contactSchema>;
 
 // ---------------------------------------------------------------------------
-// Screen 3 — Payment (topaudiologists' own applySchema has no billing
-// address/city/state — only billingZip — so this intentionally omits them
-// too, unlike the classic template)
+// Screen 3 — Payment (extended with full billing address, not just ZIP —
+// this site's applySchema and the payments table both need it)
 // ---------------------------------------------------------------------------
 
 export const paymentSchema = z.object({
@@ -68,10 +79,20 @@ export const paymentSchema = z.object({
     .string()
     .transform((v) => v.replace(/\s/g, ""))
     .pipe(
-      z.string().refine((v) => v.length >= 13 && v.length <= 19, "Enter a valid card number"),
+      z
+        .string()
+        .refine((v) => v.length >= 13 && v.length <= 19, "Enter a valid card number")
+        .refine(isValidLuhn, "Enter a valid card number"),
     ),
-  expiry: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Use MM/YY format"),
+  expiry: z
+    .string()
+    .regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Use MM/YY format")
+    .refine(isExpiryInFuture, "This card has expired"),
   cvv: z.string().min(3, "Enter a valid security code").max(4),
+  billingAddress: z.string().min(5, "Billing address is required"),
+  billingAddress2: z.string().optional(),
+  billingCity: z.string().min(2, "Billing city is required"),
+  billingState: stateSchema,
   billingZip: zipSchema,
 });
 
@@ -104,12 +125,14 @@ const businessHoursSchema = z.object({
   sun: businessHoursDaySchema,
 });
 
-function buildListingInfoNowObjectSchema() {
-  const bioMaxChars = 1500;
+// Plain object (no .superRefine) so it can be used as a discriminatedUnion
+// member — zod requires union members to be ZodObject, not ZodEffects.
+function buildListingInfoNowObjectSchema(config: SiteConfig) {
+  const bioMaxChars = config.listingFields.bioMaxChars;
   return z.object({
     listingChoice: z.literal("now"),
-    businessName: z.string().min(2, "Business/practice name is required"),
-    people: z.string().optional(),
+    businessName: z.string().min(2, "Business name is required"),
+    people: z.string().min(1, `${config.listingFields.peopleLabel} is required`),
     listingPhone: phoneSchema,
     listingEmail: z.string().email("Enter a valid email address"),
     website: z.string().optional(),
@@ -121,8 +144,8 @@ function buildListingInfoNowObjectSchema() {
   });
 }
 
-export function buildListingInfoNowSchema() {
-  return buildListingInfoNowObjectSchema().superRefine((data, ctx) => {
+export function buildListingInfoNowSchema(config: SiteConfig) {
+  return buildListingInfoNowObjectSchema(config).superRefine((data, ctx) => {
     if (!data.sameAsBilling && !data.businessAddress) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -138,7 +161,7 @@ export const listingInfoLaterSchema = z.object({
 });
 
 export const listingInfoSchema = z.discriminatedUnion("listingChoice", [
-  buildListingInfoNowObjectSchema(),
+  buildListingInfoNowObjectSchema(topAudiologistsConfig),
   listingInfoLaterSchema,
 ]);
 

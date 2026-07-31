@@ -7,8 +7,7 @@ import Button from "@/components/ui/Button";
 import { FormField, Input, Textarea, Select } from "@/components/ui/FormField";
 import { useCheckoutStore } from "@/lib/store/checkoutStore";
 import { contactSchema, type ContactData } from "@/lib/checkoutSchema";
-import { ALL_STATES } from "@/lib/checkoutMarkets";
-import { formatPhoneNumber } from "@/lib/phone";
+import { ALL_STATES } from "@/lib/markets";
 import type { SiteConfig } from "@/lib/config";
 
 export default function Step2ContactInfo({ config: _config }: { config: SiteConfig }) {
@@ -33,8 +32,6 @@ export default function Step2ContactInfo({ config: _config }: { config: SiteConf
       plaqueZip: plaqueShipping?.zip ?? "",
     },
   });
-
-  const phoneField = register("phone");
 
   function onSubmit(values: ContactData) {
     setContact({
@@ -71,28 +68,14 @@ export default function Step2ContactInfo({ config: _config }: { config: SiteConf
             <FormField label="Title / Role" error={errors.title?.message}>
               <Input {...register("title")} error={errors.title?.message} />
             </FormField>
-            <FormField label="Practice Name" required error={errors.company?.message}>
+            <FormField label="Business Name" required error={errors.company?.message}>
               <Input {...register("company")} error={errors.company?.message} />
             </FormField>
             <FormField label="Email Address" required error={errors.email?.message}>
               <Input type="email" {...register("email")} error={errors.email?.message} />
             </FormField>
             <FormField label="Phone Number" required error={errors.phone?.message}>
-              <Input
-                type="tel"
-                inputMode="numeric"
-                placeholder="(555) 123-4567"
-                maxLength={14}
-                name={phoneField.name}
-                ref={phoneField.ref}
-                onBlur={phoneField.onBlur}
-                defaultValue={contact.phone}
-                onChange={(e) => {
-                  e.target.value = formatPhoneNumber(e.target.value);
-                  phoneField.onChange(e);
-                }}
-                error={errors.phone?.message}
-              />
+              <Input type="tel" {...register("phone")} error={errors.phone?.message} />
             </FormField>
           </div>
           <div className="mt-4">
